@@ -1,0 +1,1 @@
+"Build a single-page web app that spins a wheel with 5 names on it Adam, Brett, Charlie, Derek, Eric.  The wheel should spin when clicked on and land on a random name each time.  The wheel should not spin again until the page is releaded.  It runs locally in my browser.  Out of scope: logins, saving past sessions, hosting, and a mobile layout."

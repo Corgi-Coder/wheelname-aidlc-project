@@ -28,3 +28,7 @@ aidlc/diagnostics/
 .aidlc/base-source-listing.tsv
 .claude/settings.local.json
 # END AI-DLC:gitignore
+
+# Throwaway browser profiles created by the name-wheel test commands
+.edge-test-profile/
+.chrome-test-profile/

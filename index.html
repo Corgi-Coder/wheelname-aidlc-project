@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<!--
+  Name Wheel: a one-page spinning wheel with five fixed names (Adam, Brett,
+  Charlie, Derek, Eric). Click the wheel once to spin it; it stops on a random
+  name after about 3 seconds and shows "Winner: <name>". Reload to spin again.
+
+  How to open: double-click this file. Everything is in this one file; it needs
+  no network, server, build step or install, and stores nothing.
+
+  How to run the tests: open this file with "?test" at the end of the address
+  (for example file:///C:/Users/Ramage/my-aidlc-project/index.html?test) and
+  read the results at the bottom of the page, or run the headless Edge command
+  in aidlc/spaces/default/intents/261213-name-wheel/construction/code-generation/unit-test-instructions.md.
+  The tests live in tests/wheel.test.js and are loaded only with "?test".
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Name Wheel</title>
+<style>
+  :root {
+    --bg: #1d2333;
+    --panel: #262d40;
+    --text: #f5f6fa;
+    --highlight: #ffe14d;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  h1 { margin: 32px 0 8px; font-size: 2rem; letter-spacing: 0.02em; }
+  .hint { margin: 0 0 16px; opacity: 0.75; }
+  #app {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: var(--panel);
+    border-radius: 16px;
+    padding: 24px 32px 16px;
+  }
+  .wheel {
+    display: block;
+    width: 420px;
+    height: 420px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .wheel.is-spinning, .wheel.is-done { cursor: default; }
+  .wheel-rotor {
+    transform-box: view-box;
+    transform-origin: 200px 200px;
+  }
+  .slice path { stroke: #ffffff; stroke-width: 2; stroke-linejoin: round; }
+  .slice text {
+    fill: #ffffff;
+    font-size: 24px;
+    font-weight: 700;
+    paint-order: stroke;
+    stroke: #1d2333;
+    stroke-width: 4px;
+    stroke-linejoin: round;
+    pointer-events: none;
+  }
+  .wheel-rotor.has-winner .slice:not(.winner) { opacity: 0.35; transition: opacity 300ms; }
+  .slice.winner path {
+    stroke: var(--highlight);
+    stroke-width: 8;
+    filter: drop-shadow(0 0 10px var(--highlight));
+  }
+  .rim { fill: none; stroke: #f5f6fa; stroke-width: 4; }
+  .hub { fill: var(--panel); stroke: #f5f6fa; stroke-width: 3; }
+  .pointer { fill: var(--highlight); stroke: #1d2333; stroke-width: 3; stroke-linejoin: round; }
+  .result {
+    min-height: 2.5rem;
+    margin: 16px 0 8px;
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: var(--highlight);
+  }
+</style>
+</head>
+<body>
+<h1>Name Wheel</h1>
+<p class="hint">Click the wheel to spin. Reload the page to spin again.</p>
+<main id="app">
+  <p id="result" class="result" data-testid="result" aria-live="polite"></p>
+</main>
+<script>
+  // ---- NameWheel: pure wheel logic (no DOM) ---------------------------------
+  // Angles are degrees measured clockwise from the top of the wheel. Slice i
+  // covers [i * SLICE_DEG, (i + 1) * SLICE_DEG) on the unrotated wheel, and a
+  // positive rotation turns the wheel clockwise.
+  var NameWheel = (function () {
+    'use strict';
+
+    var NAMES = Object.freeze(['Adam', 'Brett', 'Charlie', 'Derek', 'Eric']);
+    var SLICE_DEG = 72;
+    var SPIN_MS = 3000;
+    var EXTRA_TURNS = 5;
+
+    function requireUnitNumber(rand, fnName) {
+      if (typeof rand !== 'number' || !isFinite(rand)) {
+        throw new TypeError(fnName + ': expected a finite random number, got ' + String(rand));
+      }
+    }
+
+    // Winning slice for a random number in [0, 1); clamped to 0..4.
+    function pickIndex(rand) {
+      requireUnitNumber(rand, 'pickIndex');
+      var index = Math.floor(rand * NAMES.length);
+      return Math.min(NAMES.length - 1, Math.max(0, index));
+    }
+
+    // Clockwise rotation that leaves the top pointer inside slice `index`,
+    // clear of both slice edges, after EXTRA_TURNS full turns.
+    function targetRotation(index, rand) {
+      if (typeof index !== 'number' || index % 1 !== 0 || index < 0 || index >= NAMES.length) {
+        throw new RangeError('targetRotation: index must be an integer 0-' + (NAMES.length - 1) + ', got ' + String(index));
+      }
+      requireUnitNumber(rand, 'targetRotation');
+      var edgeMarginDeg = 6; // FR3.2 asks for at least 5 degrees; 1 degree spare for rounding
+      var clampedRand = Math.min(Math.max(rand, 0), 1);
+      var pointerAngle = index * SLICE_DEG + edgeMarginDeg +
+        clampedRand * (SLICE_DEG - 2 * edgeMarginDeg);
+      return EXTRA_TURNS * 360 + (360 - pointerAngle);
+    }
+
+    // Which slice is under the top pointer when the wheel is rotated by rotationDeg.
+    function indexAtPointer(rotationDeg) {
+      requireUnitNumber(rotationDeg, 'indexAtPointer');
+      var wheelAngle = ((-rotationDeg % 360) + 360) % 360;
+      return Math.min(NAMES.length - 1, Math.floor(wheelAngle / SLICE_DEG));
+    }
+
+    // One-spin state machine: idle -> spinning -> stopped.
+    function createSpinner(randomFn) {
+      if (typeof randomFn !== 'function') {
+        throw new TypeError('createSpinner: randomFn must be a function');
+      }
+      var state = 'idle';
+      var result = null;
+      return {
+        getState: function () { return state; },
+        getResult: function () { return result; },
+        start: function () {
+          if (state !== 'idle') return null; // FR5.1, FR5.2: only one spin per load
+          var index = pickIndex(randomFn());
+          result = { index: index, name: NAMES[index], rotation: targetRotation(index, randomFn()) };
+          state = 'spinning';
+          return result;
+        },
+        finish: function () {
+          if (state !== 'spinning') return null;
+          state = 'stopped';
+          return result;
+        }
+      };
+    }
+
+    // ---- Page: drawing and click handling (DOM) -----------------------------
+    var SVG_NS = 'http://www.w3.org/2000/svg';
+    var CENTER = 200;
+    var RADIUS = 180;
+    var LABEL_RADIUS = 118;
+    // Neighbouring slices (Eric sits next to Adam) all differ (FR1.2).
+    var COLORS = ['#d62839', '#e9842b', '#2a9d8f', '#3a6ea5', '#8e44ad'];
+    var EASING = 'cubic-bezier(0.17, 0.67, 0.12, 0.99)'; // fast start, gradual slow-down
+    var FALLBACK_MS = SPIN_MS + 200;
+
+    function svgEl(tag, attrs) {
+      var el = document.createElementNS(SVG_NS, tag);
+      Object.keys(attrs).forEach(function (key) { el.setAttribute(key, attrs[key]); });
+      return el;
+    }
+    function pointOnRim(angleDeg, radius) {
+      var rad = angleDeg * Math.PI / 180;
+      return (CENTER + radius * Math.sin(rad)).toFixed(3) + ',' + (CENTER - radius * Math.cos(rad)).toFixed(3);
+    }
+    function buildSlice(name, index) {
+      var start = index * SLICE_DEG;
+      var slice = svgEl('g', { 'class': 'slice', 'data-testid': 'slice-' + name, 'data-name': name });
+      slice.appendChild(svgEl('path', {
+        d: 'M' + CENTER + ',' + CENTER + ' L' + pointOnRim(start, RADIUS) +
+          ' A' + RADIUS + ',' + RADIUS + ' 0 0 1 ' + pointOnRim(start + SLICE_DEG, RADIUS) + ' Z',
+        fill: COLORS[index]
+      }));
+      var labelAt = pointOnRim(start + SLICE_DEG / 2, LABEL_RADIUS).split(',');
+      var label = svgEl('text', { x: labelAt[0], y: labelAt[1], 'text-anchor': 'middle', 'dominant-baseline': 'central' });
+      label.textContent = name;
+      slice.appendChild(label);
+      return slice;
+    }
+    function buildWheelSvg() {
+      var svg = svgEl('svg', {
+        'class': 'wheel', 'data-testid': 'wheel', viewBox: '0 0 400 400',
+        role: 'img', 'aria-label': 'Name wheel: click to spin'
+      });
+      var rotor = svgEl('g', { 'class': 'wheel-rotor', 'data-testid': 'wheel-rotor' });
+      if (!document.getElementById('wheel-rotor')) rotor.id = 'wheel-rotor';
+      rotor.style.transform = 'rotate(0deg)';
+      NAMES.forEach(function (name, index) { rotor.appendChild(buildSlice(name, index)); });
+      svg.appendChild(rotor);
+      svg.appendChild(svgEl('circle', { 'class': 'rim', cx: CENTER, cy: CENTER, r: RADIUS }));
+      svg.appendChild(svgEl('circle', { 'class': 'hub', cx: CENTER, cy: CENTER, r: 16 }));
+      // The pointer sits outside the rotor, so it never moves (FR1.3).
+      svg.appendChild(svgEl('polygon', { 'class': 'pointer', 'data-testid': 'pointer', points: '184,4 216,4 200,42' }));
+      return { svg: svg, rotor: rotor };
+    }
+
+    // Draws a wheel into `container` and wires up its one spin.
+    // `randomFn` defaults to Math.random; tests pass fixed values.
+    function mount(container, randomFn) {
+      if (!container || container.nodeType !== 1) {
+        throw new TypeError('mount: container must be a DOM element');
+      }
+      var spinner = createSpinner(randomFn || Math.random);
+      var parts = buildWheelSvg();
+      var resultEl = container.querySelector('[data-testid="result"]');
+      if (!resultEl) {
+        resultEl = document.createElement('p');
+        resultEl.className = 'result';
+        resultEl.setAttribute('data-testid', 'result');
+        container.appendChild(resultEl);
+      }
+      container.insertBefore(parts.svg, resultEl);
+      var fallbackTimer = null;
+
+      function finish() {
+        var result = spinner.finish();
+        if (!result) return null;
+        clearTimeout(fallbackTimer);
+        var winner = parts.rotor.querySelector('[data-name="' + result.name + '"]');
+        winner.classList.add('winner');
+        parts.rotor.appendChild(winner); // draw the highlight outline on top
+        parts.rotor.classList.add('has-winner');
+        parts.svg.classList.remove('is-spinning');
+        parts.svg.classList.add('is-done');
+        resultEl.textContent = 'Winner: ' + result.name;
+        return result;
+      }
+      function onTransitionEnd(event) {
+        if (event.target === parts.rotor && event.propertyName === 'transform') finish();
+      }
+      function onClick() {
+        var result = spinner.start();
+        if (!result) return; // FR5.1, FR5.2: ignore clicks during and after the spin
+        parts.rotor.getBoundingClientRect(); // make sure the start angle is rendered before animating
+        parts.rotor.style.transition = 'transform ' + SPIN_MS + 'ms ' + EASING;
+        parts.rotor.style.transform = 'rotate(' + result.rotation + 'deg)';
+        parts.svg.classList.add('is-spinning');
+        fallbackTimer = setTimeout(finish, FALLBACK_MS);
+      }
+
+      parts.rotor.addEventListener('transitionend', onTransitionEnd);
+      parts.svg.addEventListener('click', onClick);
+      return { svg: parts.svg, rotor: parts.rotor, resultEl: resultEl, spinner: spinner, finish: finish };
+    }
+
+    return {
+      NAMES: NAMES,
+      SLICE_DEG: SLICE_DEG,
+      SPIN_MS: SPIN_MS,
+      EXTRA_TURNS: EXTRA_TURNS,
+      pickIndex: pickIndex,
+      targetRotation: targetRotation,
+      indexAtPointer: indexAtPointer,
+      createSpinner: createSpinner,
+      mount: mount
+    };
+  })();
+  window.NameWheel = NameWheel;
+
+  // Draw the page's wheel. Any failure is shown on the page and logged.
+  (function startPage() {
+    var app = document.getElementById('app');
+    try {
+      NameWheel.mount(app);
+    } catch (err) {
+      console.error('Name Wheel could not start:', err);
+      document.getElementById('result').textContent = 'The wheel could not be drawn: ' + err.message;
+    }
+  })();
+</script>
+<script>
+  // Test hook: only an address ending in "?test" loads the tests.
+  (function loadTestsIfAsked() {
+    if (window.location.search !== '?test') return;
+    var testScript = document.createElement('script');
+    testScript.src = 'tests/wheel.test.js';
+    testScript.onerror = function () {
+      var out = document.createElement('pre');
+      out.id = 'test-results';
+      out.setAttribute('data-status', 'fail');
+      out.textContent = 'FAIL could not load tests/wheel.test.js\nTESTS FAILED (0/0)\n';
+      document.body.appendChild(out);
+    };
+    document.body.appendChild(testScript);
+  })();
+</script>
+</body>
+</html>

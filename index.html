@@ -681,13 +681,15 @@
             ' A' + RADIUS + ',' + RADIUS + ' 0 ' + (s > 180 ? 1 : 0) + ' 1 ' + pointAt(start + s, RADIUS) + ' Z',
           fill: PALETTE[index]
         }));
-        // The label runs along the slice's centre line, from the hub outwards,
-        // ending at LABEL_OUTER_R.
+        // The label runs along the slice's centre line, starting at
+        // LABEL_OUTER_R and reading in towards the hub. A slice stops at the
+        // left pointer (270 degrees), so the winner's name then reads left to
+        // right, upright (owner request 2026-12-14).
         const fitted = fitLabel(name, n);
         const label = svgEl('text', {
-          'class': 'slice-label', x: CENTER + LABEL_OUTER_R, y: CENTER,
-          'text-anchor': 'end', 'dominant-baseline': 'central',
-          transform: 'rotate(' + (start + s / 2 - 90).toFixed(3) + ' ' + CENTER + ' ' + CENTER + ')'
+          'class': 'slice-label', x: CENTER - LABEL_OUTER_R, y: CENTER,
+          'text-anchor': 'start', 'dominant-baseline': 'central',
+          transform: 'rotate(' + (start + s / 2 - POINTER_DEG).toFixed(3) + ' ' + CENTER + ' ' + CENTER + ')'
         });
         label.style.fontSize = fitted.size + 'px';
         label.textContent = fitted.text;

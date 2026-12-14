@@ -1187,6 +1187,56 @@
     });
   });
 
+  // A label's turn on the page, in degrees: its own rotate() plus the wheel's.
+  // 0 means it reads left to right, upright; cos > 0 means not upside down.
+  const labelTurn = (text, wheelRotation) => {
+    const m = /rotate\(\s*(-?[\d.]+)/.exec(text.getAttribute('transform') || '');
+    assert(m, 'label has no rotate() transform: ' + text.getAttribute('transform'));
+    return mod360(Number(m[1]) + wheelRotation);
+  };
+  const cosDeg = (deg) => Math.cos(deg * Math.PI / 180);
+  // Where the label's first character starts, as a clockwise angle and a radius
+  // on the unturned wheel (the label's own rotate() applied, the wheel's not).
+  const labelStart = (text) => {
+    const m = /rotate\(\s*(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)/.exec(text.getAttribute('transform'));
+    const turn = Number(m[1]) * Math.PI / 180;
+    const cx = Number(m[2]);
+    const cy = Number(m[3]);
+    const p = text.getStartPositionOfChar(0);
+    const dx = p.x - cx;
+    const dy = p.y - cy;
+    const x = cx + dx * Math.cos(turn) - dy * Math.sin(turn);
+    const y = cy + dx * Math.sin(turn) + dy * Math.cos(turn);
+    return { angle: clockwiseAngle(x, y), radius: Math.hypot(x - cx, y - cy) };
+  };
+
+  test('W8 the name under the left pointer reads left to right, from the rim towards the hub, for every n and every stop (FR2.3, FR5.1, owner request 2026-12-14)', () => {
+    withWheelView({}, (view) => {
+      for (let n = 2; n <= 12; n++) {
+        const names = namesFor(n);
+        for (let i = 0; i < n; i++) {
+          [0, 0.5, 1].forEach((rand) => {
+            const rotation = NW.targetRotation(i, n, 0, rand);
+            view.render({ names: names, rotation: rotation, highlightIndex: i, locked: false });
+            const text = sliceEls(view)[i].querySelector('text');
+            const turn = labelTurn(text, rotation);
+            assert(cosDeg(turn) > 0, 'n=' + n + ' slice ' + i + ' stop ' + rand + ': the winner label is turned ' +
+              turn.toFixed(1) + ' degrees, so it reads upside down');
+            if (rand === 0.5) {
+              assert(cosDeg(turn) > 0.9999, 'n=' + n + ' slice ' + i + ': at the slice centre the label is level, turned ' + turn.toFixed(2));
+            }
+          });
+          const text = sliceEls(view)[i].querySelector('text');
+          const start = labelStart(text);
+          const centre = mod360(270 + i * (360 / n));
+          assert(Math.abs(mod360(start.angle - centre + 180) - 180) < 0.5,
+            'n=' + n + ' slice ' + i + ': label starts at ' + start.angle.toFixed(1) + ' degrees, not on the slice centre line ' + centre.toFixed(1));
+          assert(Math.abs(start.radius - 170) < 0.5, 'n=' + n + ' slice ' + i + ': label starts at radius ' + start.radius.toFixed(1) + ', not at the rim end (170)');
+        }
+      }
+    });
+  });
+
   // ---- AppController: the whole page, wired (A1-A8; replaces T15, T16) ------
   // Every page test mounts into its own hidden box on a storage stub, with
   // fixed random numbers and fake timers; the stop is driven by app.finish()
@@ -1515,6 +1565,29 @@
       assert(bestRedraw < 100, 'a cold redraw took ' + bestRedraw.toFixed(1) + ' ms');
       return 'spin ' + bestSpin.toFixed(1) + ' ms, edit ' + bestEdit.toFixed(1) + ' ms, cold redraw ' + bestRedraw.toFixed(1) +
         ' ms (worst cold ' + Math.max.apply(null, redrawTimes).toFixed(1) + ' ms)';
+    });
+  });
+
+  test('A9 after every spin the winning name, next to the left pointer, reads left to right (FR5.1, FR5.2, owner request 2026-12-14)', () => {
+    const randoms = [];
+    for (let i = 0; i < 12; i++) randoms.push((i + 0.5) / 12, i % 3 === 0 ? 0 : (i % 3 === 1 ? 0.5 : 1));
+    const saved = {
+      version: 1,
+      entries: namesFor(12).map((name, i) => ({ name: name, order: i + 1 })),
+      waiting: [],
+      removeWinner: false,
+      lastWinnerName: null
+    };
+    withApp({ saved: saved, random: fixedRandom(randoms) }, ({ app, box }) => {
+      for (let spin = 0; spin < 12; spin++) {
+        click(app.svg);
+        app.finish();
+        const lit = box.querySelectorAll('.slice.winner');
+        assertEqual(lit.length, 1, 'spin ' + spin + ': one winner');
+        assertEqual(lit[0].getAttribute('data-index'), String(spin), 'spin ' + spin + ': winner index');
+        const turn = labelTurn(lit[0].querySelector('text'), app.engine.getRotation());
+        assert(cosDeg(turn) > 0, 'spin ' + spin + ': the winner label is turned ' + turn.toFixed(1) + ' degrees, so it reads upside down');
+      }
     });
   });
 

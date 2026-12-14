@@ -68,6 +68,8 @@
 - ALWAYS add or update a test for each requirement that is added or changed, and keep the existing tests passing; change an existing test only when the requirement it covers has changed (affirmed 2026-12-13)
 - ALWAYS treat names typed by a user as plain text, never as HTML, code or part of a CSS selector (affirmed 2026-12-13)
 
+- ALWAYS run /done-check and get PASS (with any by-hand checks done by a person) before merging work into master (affirmed 2026-12-14)
+
 ## Corrections
 
 <!-- Project-specific corrections from human feedback. -->

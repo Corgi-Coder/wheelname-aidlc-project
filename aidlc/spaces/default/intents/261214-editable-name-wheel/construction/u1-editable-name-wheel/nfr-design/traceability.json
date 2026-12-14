@@ -1,0 +1,18 @@
+{
+  "stage": "nfr-design",
+  "unit": "u1-editable-name-wheel",
+  "upstream_ids": ["NFR3.1","NFR3.2","NFR3.3","NFR3.4","NFR3.5","NFR4.1","NFR4.2","NFR4.3","NFR4.4","NFR4.5","NFR4.6"],
+  "coverage": [
+    { "id": "NFR3.1", "status": "OK", "target": "performance-design.md: constant-time spin start, disabled toggled not rebuilt" },
+    { "id": "NFR3.2", "status": "OK", "target": "performance-design.md: full redraw with one reused measuring node and label cache" },
+    { "id": "NFR3.3", "status": "OK", "target": "performance-design.md: bounded size search and ellipsis cut, cached" },
+    { "id": "NFR3.4", "status": "OK", "target": "performance-design.md: transform-only animation, no DOM writes while spinning" },
+    { "id": "NFR3.5", "status": "OK", "target": "performance-design.md: one stringify and setItem per save event" },
+    { "id": "NFR4.1", "status": "OK", "target": "security-design.md Layer 2: textContent and value only, banned sinks list" },
+    { "id": "NFR4.2", "status": "OK", "target": "security-design.md Layer 2: data-index, slice-<index>, data-entry-id lookup" },
+    { "id": "NFR4.3", "status": "OK", "target": "security-design.md Layer 3: ordered load gate with size limit and full check" },
+    { "id": "NFR4.4", "status": "OK", "target": "security-design.md Layer 4: one key, snapshot fields only, no cookies" },
+    { "id": "NFR4.5", "status": "OK", "target": "security-design.md Layer 5: no outside resources" },
+    { "id": "NFR4.6", "status": "OK", "target": "security-design.md Layer 4 and logical-components.md: accepted shared-storage risk" }
+  ]
+}

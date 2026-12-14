@@ -7,19 +7,20 @@
 
 ## Way of Working
 
-We are a one-person project working in a single local git repository with no
-remote and no pull-request host. Our long-lived branch is `master`; there is no
-`main` branch. Each piece of work gets its own short-lived branch, made from
-`master`, and is merged back into `master` on this computer once it is done
-(see the definition of done under Testing Posture). Nothing is committed
+We are a one-person project. We work in a git repository on the owner's
+computer, with a public copy on GitHub (the remote `origin`). Our long-lived
+branch is `master`; there is no `main` branch. Each piece of work gets its own
+short-lived branch, made from an up-to-date `master`, and is merged back into
+`master` on this computer once it is done (see the definition of done under
+Testing Posture). `master` is then pushed to GitHub. Nothing is committed
 straight onto `master`, so `master` always holds a working app. There are no
 `develop` or release branches.
 
 - **Integration branch**: master
 - **Changes reach main**: by direct push
-- Each piece of work lives on its own short-lived branch and is merged locally
-  into `master` when done; there are no pull requests, because there is no
-  online copy of the repository.
+- Each piece of work lives on its own short-lived branch, is merged locally into
+  `master` when done, and `master` is then pushed to GitHub. There are no pull
+  requests (owner decision, 2026-12-14).
 
 ## Walking Skeleton
 
@@ -31,7 +32,7 @@ runs end to end, so each change is built directly into the working app.
 ## Testing Posture
 
 We write tests before the code. For every requirement or behaviour, the failing
-test comes first, then the code that makes it pass. The project's 16 existing
+test comes first, then the code that makes it pass. The project's
 in-browser tests live in `tests/wheel.test.js` and are run by opening
 `index.html?test` or by the headless Edge command recorded in the prior
 record's `unit-test-instructions.md`.
@@ -63,11 +64,12 @@ record's `unit-test-instructions.md`.
 
 We do not deploy. The app is a single `index.html` opened from disk on the
 owner's own computer; there is no hosting, server, staging or production
-environment, and hosting is out of scope.
+environment, and hosting is out of scope. GitHub holds a copy of the code; it
+does not run the app.
 
-- A change is released when it is merged into `master` after `/done-check`
-  reports PASS.
-- Rollback is reverting the merge commit on `master`.
+- A change is released when, after `/done-check` reports PASS, it is merged into
+  `master` and `master` is pushed to GitHub.
+- Rollback is reverting the merge commit on `master` and pushing again.
 - The framework's deploy-on-merge-to-staging default does not apply.
 
 ## Code Style

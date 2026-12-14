@@ -1,0 +1,9 @@
+{
+  "stage": "code-generation",
+  "unit": "u1-editable-name-wheel",
+  "version": 1,
+  "writes": [
+    { "path": "index.html" },
+    { "path": "tests/wheel.test.js" }
+  ]
+}

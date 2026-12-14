@@ -1,17 +1,24 @@
 <!DOCTYPE html>
 <!--
-  Name Wheel: a one-page spinning wheel with five fixed names (Adam, Brett,
-  Charlie, Derek, Eric). Click the wheel once to spin it; it stops on a random
-  name after about 3 seconds and shows "Winner: <name>". Reload to spin again.
+  Name Wheel: a one-page spinning wheel for a list of 2 to 12 names that you
+  add, edit and remove beside it. Click the wheel (or press Enter or Space on
+  it) to spin; it stops on a random name after about 3 seconds, under the
+  pointer on the left, and shows "Winner: <name>". Spin again as often as you
+  like. With "Remove the winner after each spin" ticked, each winner leaves the
+  wheel 1.5 seconds after the stop, and the names come back when fewer than 2
+  would be left.
 
   How to open: double-click this file. Everything is in this one file; it needs
-  no network, server, build step or install, and stores nothing.
+  no network, server, build step or install. The list, the tick box, the names
+  taken off and the last winner are kept in this browser's own storage for this
+  page (one key, nameWheel.v1), so they are there next time.
 
   How to run the tests: open this file with "?test" at the end of the address
   (for example file:///C:/Users/Ramage/my-aidlc-project/index.html?test) and
   read the results at the bottom of the page, or run the headless Edge command
-  in aidlc/spaces/default/intents/261213-name-wheel/construction/code-generation/unit-test-instructions.md.
-  The tests live in tests/wheel.test.js and are loaded only with "?test".
+  in aidlc/spaces/default/intents/261214-editable-name-wheel/construction/u1-editable-name-wheel/code-generation/unit-test-instructions.md.
+  The tests live in tests/wheel.test.js and are loaded only with "?test"; they
+  use a stand-in for the browser's storage and never touch the saved list.
 -->
 <html lang="en">
 <head>
@@ -24,6 +31,10 @@
     --panel: #262d40;
     --text: #f5f6fa;
     --highlight: #ffe14d;
+    --gap: 32px;
+    --list-width: 280px;
+    --disabled-opacity: 0.5;
+    --settle-ms: 1500; /* the pause before a removal or return; the script uses SETTLE_MS */
   }
   * { box-sizing: border-box; }
   body {
@@ -38,13 +49,23 @@
   }
   h1 { margin: 32px 0 8px; font-size: 2rem; letter-spacing: 0.02em; }
   .hint { margin: 0 0 16px; opacity: 0.75; }
+  /* Two columns: the wheel (420 px) and the list (280 px); the result line
+     runs under both, centred under the wheel (RM-Q1). Desktop only. */
   #app {
     display: flex;
-    flex-direction: column;
-    align-items: center;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: center;
+    column-gap: var(--gap);
     background: var(--panel);
     border-radius: 16px;
     padding: 24px 32px 16px;
+  }
+  .wheel-column { flex: 0 0 420px; }
+  #app > .result {
+    flex: 0 0 100%;
+    text-align: center;
+    padding-right: calc(var(--list-width) + var(--gap));
   }
   .wheel {
     display: block;
@@ -53,13 +74,19 @@
     cursor: pointer;
     user-select: none;
   }
-  .wheel.is-spinning, .wheel.is-done { cursor: default; }
+  .wheel[aria-disabled="true"] { cursor: default; }
+  .wheel:focus { outline: none; }
+  .wheel:focus-visible {
+    outline: 3px solid var(--highlight);
+    outline-offset: 4px;
+    border-radius: 50%;
+  }
   .wheel-rotor {
     transform-box: view-box;
     transform-origin: 200px 200px;
   }
   .slice path { stroke: #ffffff; stroke-width: 2; stroke-linejoin: round; }
-  .slice text {
+  .slice-label {
     fill: #ffffff;
     font-size: 24px;
     font-weight: 700;
@@ -85,11 +112,91 @@
     font-weight: 700;
     color: var(--highlight);
   }
+
+  /* List column (ListEditor) */
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .list-column {
+    width: var(--list-width);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .list-heading { margin: 0; font-size: 1.1rem; }
+  .name-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border: 1px solid rgba(245, 246, 250, 0.25);
+    border-radius: 8px;
+  }
+  .name-row {
+    display: flex;
+    align-items: center;
+    min-height: 2.25rem;
+    border-bottom: 1px solid rgba(245, 246, 250, 0.12);
+  }
+  .name-row:last-child { border-bottom: none; }
+  .name-button, .remove-button {
+    background: transparent;
+    color: var(--text);
+    border: 0;
+    font: inherit;
+    cursor: pointer;
+    padding: 6px 10px;
+  }
+  .name-button { flex: 1; min-width: 0; text-align: left; overflow-wrap: anywhere; }
+  .name-button:hover .name-text { text-decoration: underline; }
+  .remove-button { opacity: 0.6; font-size: 1.2rem; line-height: 1; }
+  .remove-button:hover { opacity: 1; }
+  .name-input, .add-input {
+    flex: 1;
+    min-width: 0;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid rgba(245, 246, 250, 0.4);
+    border-radius: 4px;
+    font: inherit;
+    padding: 5px 8px;
+  }
+  .name-input { margin: 2px 6px; }
+  .add-input::placeholder { color: var(--text); opacity: 0.7; }
+  .add-form { display: flex; gap: 8px; }
+  .add-label { flex: 1; display: flex; min-width: 0; }
+  .add-button {
+    background: var(--highlight);
+    color: var(--bg);
+    border: 0;
+    border-radius: 4px;
+    font: inherit;
+    font-weight: 700;
+    padding: 5px 14px;
+    cursor: pointer;
+  }
+  .toggle-label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+  .remove-winner-toggle { accent-color: var(--highlight); }
+  .message { margin: 0; min-height: 1.5rem; font-size: 0.95rem; color: var(--text); }
+  /* The "!" is drawn here, so the message text equals the fixed wording. */
+  .message:not(:empty)::before { content: '! '; font-weight: 700; color: var(--highlight); }
+  .list-column button:focus-visible, .list-column input:focus-visible {
+    outline: 2px solid var(--highlight);
+    outline-offset: 2px;
+  }
+  .list-column button:disabled, .list-column input:disabled {
+    opacity: var(--disabled-opacity);
+    cursor: default;
+  }
 </style>
 </head>
 <body>
 <h1>Name Wheel</h1>
-<p class="hint">Click the wheel to spin. Reload the page to spin again.</p>
+<p class="hint">Click the wheel or press Enter on it to spin.</p>
 <main id="app">
   <p id="result" class="result" data-testid="result" aria-live="polite"></p>
 </main>
@@ -101,178 +208,1009 @@
   var NameWheel = (function () {
     'use strict';
 
-    var NAMES = Object.freeze(['Adam', 'Brett', 'Charlie', 'Derek', 'Eric']);
-    var SLICE_DEG = 72;
-    var SPIN_MS = 3000;
-    var EXTRA_TURNS = 5;
+    // ---- Roster: the list of names and its rules (pure, no DOM) -----------
+    // Entry: { id, name, order }. WaitingEntry: { name, order, takenOffSeq }.
+    // Every change returns { ok: true, ... } or { ok: false, code }, never
+    // throws for a user mistake; a programming mistake (bad id, non-text
+    // name) throws so it is found at once.
+    const MIN_NAMES = 2;
+    const MAX_NAMES = 12;
+    const MAX_NAME_CHARS = 20;
+    const DEFAULT_NAMES = Object.freeze(['Adam', 'Brett', 'Charlie', 'Derek', 'Eric']);
 
-    function requireUnitNumber(rand, fnName) {
-      if (typeof rand !== 'number' || !isFinite(rand)) {
-        throw new TypeError(fnName + ': expected a finite random number, got ' + String(rand));
+    const refuse = (code, extra) => Object.assign({ ok: false, code: code }, extra || {});
+
+    // BR1.1: trim, then 1-20 characters counted as code points.
+    function checkName(text) {
+      if (typeof text !== 'string') {
+        throw new TypeError('name must be text, got ' + typeof text);
       }
+      const name = text.trim();
+      if (name.length === 0) return refuse('EMPTY');
+      if (Array.from(name).length > MAX_NAME_CHARS) return refuse('TOO_LONG');
+      return { ok: true, name: name };
     }
 
-    // Winning slice for a random number in [0, 1); clamped to 0..4.
-    function pickIndex(rand) {
-      requireUnitNumber(rand, 'pickIndex');
-      var index = Math.floor(rand * NAMES.length);
-      return Math.min(NAMES.length - 1, Math.max(0, index));
-    }
+    const isWholeNumberFrom1 = (value) =>
+      typeof value === 'number' && isFinite(value) && value % 1 === 0 && value >= 1;
 
-    // Clockwise rotation that leaves the top pointer inside slice `index`,
-    // clear of both slice edges, after EXTRA_TURNS full turns.
-    function targetRotation(index, rand) {
-      if (typeof index !== 'number' || index % 1 !== 0 || index < 0 || index >= NAMES.length) {
-        throw new RangeError('targetRotation: index must be an integer 0-' + (NAMES.length - 1) + ', got ' + String(index));
+    // Checks a starting state (from the defaults or from saved data, ADR-004)
+    // and returns a clean copy; throws RangeError on anything invalid.
+    function checkInitial(initial) {
+      const fail = (why) => { throw new RangeError('invalid roster: ' + why); };
+      if (initial === null || typeof initial !== 'object') fail('not an object');
+      if (!Array.isArray(initial.entries)) fail('entries is not a list');
+      if (!Array.isArray(initial.waiting)) fail('waiting is not a list');
+      if (initial.entries.length < MIN_NAMES || initial.entries.length > MAX_NAMES) {
+        fail('needs 2-12 entries, got ' + initial.entries.length);
       }
-      requireUnitNumber(rand, 'targetRotation');
-      var edgeMarginDeg = 6; // FR3.2 asks for at least 5 degrees; 1 degree spare for rounding
-      var clampedRand = Math.min(Math.max(rand, 0), 1);
-      var pointerAngle = index * SLICE_DEG + edgeMarginDeg +
-        clampedRand * (SLICE_DEG - 2 * edgeMarginDeg);
-      return EXTRA_TURNS * 360 + (360 - pointerAngle);
+      if (typeof initial.removeWinner !== 'boolean') fail('removeWinner is not true or false');
+      const orders = new Set();
+      const seqs = new Set();
+      const takeName = (item) => {
+        if (item === null || typeof item !== 'object' || typeof item.name !== 'string') fail('a name is not text');
+        const checked = checkName(item.name);
+        if (!checked.ok) fail('a name is ' + checked.code);
+        if (!isWholeNumberFrom1(item.order) || orders.has(item.order)) fail('order missing or repeated');
+        orders.add(item.order);
+        return checked.name;
+      };
+      const entries = initial.entries.map((item) => ({ name: takeName(item), order: item.order }));
+      const waiting = initial.waiting.map((item) => {
+        const name = takeName(item);
+        if (!isWholeNumberFrom1(item.takenOffSeq) || seqs.has(item.takenOffSeq)) fail('takenOffSeq missing or repeated');
+        seqs.add(item.takenOffSeq);
+        return { name: name, order: item.order, takenOffSeq: item.takenOffSeq };
+      });
+      return { entries: entries, waiting: waiting, removeWinner: initial.removeWinner };
     }
 
-    // Which slice is under the top pointer when the wheel is rotated by rotationDeg.
-    function indexAtPointer(rotationDeg) {
-      requireUnitNumber(rotationDeg, 'indexAtPointer');
-      var wheelAngle = ((-rotationDeg % 360) + 360) % 360;
-      return Math.min(NAMES.length - 1, Math.floor(wheelAngle / SLICE_DEG));
-    }
-
-    // One-spin state machine: idle -> spinning -> stopped.
-    function createSpinner(randomFn) {
-      if (typeof randomFn !== 'function') {
-        throw new TypeError('createSpinner: randomFn must be a function');
-      }
-      var state = 'idle';
-      var result = null;
+    function defaultRosterState() {
       return {
-        getState: function () { return state; },
-        getResult: function () { return result; },
-        start: function () {
-          if (state !== 'idle') return null; // FR5.1, FR5.2: only one spin per load
-          var index = pickIndex(randomFn());
-          result = { index: index, name: NAMES[index], rotation: targetRotation(index, randomFn()) };
-          state = 'spinning';
+        entries: DEFAULT_NAMES.map((name, i) => ({ name: name, order: i + 1 })),
+        waiting: [],
+        removeWinner: false
+      };
+    }
+
+    function createRoster(initial) {
+      const start = checkInitial(initial === undefined ? defaultRosterState() : initial);
+      let nextId = 1;
+      const byOrder = (a, b) => a.order - b.order;
+      let entries = start.entries
+        .map((e) => ({ id: nextId++, name: e.name, order: e.order }))
+        .sort(byOrder);
+      let waiting = start.waiting.slice().sort((a, b) => a.takenOffSeq - b.takenOffSeq);
+      let removeWinner = start.removeWinner;
+      let locked = false;
+      const maxOf = (list, key) => list.reduce((max, item) => Math.max(max, item[key]), 0);
+      // W1 step 3: the counters continue after the highest saved values.
+      let nextOrder = Math.max(maxOf(entries, 'order'), maxOf(waiting, 'order')) + 1;
+      let nextTakenOffSeq = maxOf(waiting, 'takenOffSeq') + 1;
+
+      function indexOfId(id) {
+        const index = entries.findIndex((e) => e.id === id);
+        if (index < 0) throw new RangeError('no entry with id ' + String(id));
+        return index;
+      }
+
+      // BR1.2: append with the next order; TOO_MANY at 12; LOCKED while locked.
+      function add(text) {
+        if (locked) return refuse('LOCKED');
+        const checked = checkName(text);
+        if (!checked.ok) return checked;
+        if (entries.length >= MAX_NAMES) return refuse('TOO_MANY');
+        const entry = { id: nextId++, name: checked.name, order: nextOrder++ };
+        entries.push(entry);
+        return { ok: true, id: entry.id };
+      }
+
+      // BR1.3: replace one entry's name by id, keeping its id and order.
+      function edit(id, text) {
+        if (locked) return refuse('LOCKED');
+        const index = indexOfId(id);
+        const checked = checkName(text);
+        if (!checked.ok) return checked;
+        entries[index] = { id: id, name: checked.name, order: entries[index].order };
+        return { ok: true };
+      }
+
+      // BR1.4, BR4.5: a user removal is for good and never touches waiting.
+      function remove(id) {
+        if (locked) return refuse('LOCKED');
+        const index = indexOfId(id);
+        if (entries.length <= MIN_NAMES) return refuse('TOO_FEW');
+        entries.splice(index, 1);
+        return { ok: true };
+      }
+
+      // FR6.1, FR6.5: turning removal off leaves waiting entries waiting.
+      function setRemoveWinner(on) {
+        if (locked) return refuse('LOCKED');
+        removeWinner = on === true;
+        return { ok: true };
+      }
+
+      // What a stop on this entry will do: 'keep' (BR4.1), 'too-few' (BR4.4),
+      // 'remove' (BR4.2) or 'return' (BR4.3).
+      function outcomeFor(id) {
+        indexOfId(id);
+        if (!removeWinner) return 'keep';
+        if (entries.length > MIN_NAMES) return 'remove';
+        return waiting.length > 0 ? 'return' : 'too-few';
+      }
+
+      // Applies a finished spin; allowed while locked, since AppController
+      // calls it during settling.
+      function applySpinResult(id) {
+        const index = indexOfId(id);
+        const outcome = outcomeFor(id);
+        if (outcome === 'keep') return { ok: true, outcome: 'kept' };
+        if (outcome === 'too-few') return refuse('TOO_FEW');
+        if (outcome === 'remove') {
+          const winner = entries.splice(index, 1)[0];
+          waiting.push({ name: winner.name, order: winner.order, takenOffSeq: nextTakenOffSeq++ });
+          return { ok: true, outcome: 'removed' };
+        }
+        // BR4.3: earliest takenOffSeq first, up to 12, inserted by order (FD-Q1).
+        const room = MAX_NAMES - entries.length;
+        const back = waiting.slice(0, room);
+        waiting = waiting.slice(back.length);
+        back.forEach((w) => entries.push({ id: nextId++, name: w.name, order: w.order }));
+        entries.sort(byOrder);
+        if (waiting.length === 0) return { ok: true, outcome: 'returned', code: 'ALL_BACK' };
+        return { ok: true, outcome: 'returned', code: 'SOME_BACK', count: back.length, left: waiting.length };
+      }
+
+      // Callers get copies, so only these functions can change the roster.
+      const copyEntries = () => entries.map((e) => ({ id: e.id, name: e.name, order: e.order }));
+      return {
+        getEntries: copyEntries,
+        getState: () => ({
+          entries: copyEntries(),
+          waiting: waiting.map((w) => ({ name: w.name, order: w.order, takenOffSeq: w.takenOffSeq })),
+          removeWinner: removeWinner,
+          locked: locked,
+          nextOrder: nextOrder,
+          nextTakenOffSeq: nextTakenOffSeq
+        }),
+        isLocked: () => locked,
+        setLocked: (on) => { locked = on === true; },
+        add: add,
+        edit: edit,
+        remove: remove,
+        setRemoveWinner: setRemoveWinner,
+        outcomeFor: outcomeFor,
+        applySpinResult: applySpinResult
+      };
+    }
+
+    // ---- SpinEngine: fair pick, left-pointer angles, spin phases (pure) -----
+    // Angles are degrees measured clockwise from the top of the wheel, and a
+    // positive rotation turns the wheel clockwise. BR2.1: with n slices of
+    // s = 360 / n degrees and rotation 0, slice 0's centre is under the
+    // pointer at POINTER_DEG (9 o'clock) and slice i follows clockwise.
+    const POINTER_DEG = 270;
+    const SPIN_MS = 3000;
+    const EXTRA_TURNS = 5;
+    const EDGE_MARGIN_DEG = 6; // BR3.3: 5 degrees required, plus 1 spare for rounding
+
+    const mod360 = (deg) => ((deg % 360) + 360) % 360;
+
+    function requireFiniteNumber(value, what) {
+      if (typeof value !== 'number' || !isFinite(value)) {
+        throw new TypeError(what + ': expected a finite number, got ' + String(value));
+      }
+    }
+    function requireSliceCount(n, what) {
+      if (typeof n !== 'number' || n % 1 !== 0 || n < MIN_NAMES || n > MAX_NAMES) {
+        throw new RangeError(what + ': slice count must be a whole number 2-12, got ' + String(n));
+      }
+    }
+
+    // BR3.2: winner index = floor(rand * n), clamped to 0..n-1.
+    function pickIndex(rand, n) {
+      requireFiniteNumber(rand, 'pickIndex');
+      requireSliceCount(n, 'pickIndex');
+      return Math.min(n - 1, Math.max(0, Math.floor(rand * n)));
+    }
+
+    // BR3.3: the smallest rotation >= current + EXTRA_TURNS turns that leaves
+    // the pointer inside slice `index`, EDGE_MARGIN_DEG clear of both edges,
+    // placed within the slice by `rand`.
+    function targetRotation(index, n, currentRotation, rand) {
+      requireSliceCount(n, 'targetRotation');
+      if (typeof index !== 'number' || index % 1 !== 0 || index < 0 || index >= n) {
+        throw new RangeError('targetRotation: index must be a whole number 0-' + (n - 1) + ', got ' + String(index));
+      }
+      requireFiniteNumber(currentRotation, 'targetRotation');
+      requireFiniteNumber(rand, 'targetRotation');
+      const s = 360 / n;
+      const offset = EDGE_MARGIN_DEG + Math.min(Math.max(rand, 0), 1) * (s - 2 * EDGE_MARGIN_DEG);
+      const wheelAngle = POINTER_DEG - s / 2 + index * s + offset; // wheel angle to bring under the pointer
+      const residue = mod360(POINTER_DEG - wheelAngle); // rotations that do so, mod 360
+      const minimum = currentRotation + EXTRA_TURNS * 360;
+      return minimum + mod360(residue - minimum);
+    }
+
+    // BR2.1: the slice under the pointer when the wheel is turned by `rotation`.
+    function indexAtPointer(rotation, n) {
+      requireFiniteNumber(rotation, 'indexAtPointer');
+      requireSliceCount(n, 'indexAtPointer');
+      const s = 360 / n;
+      const a = mod360(POINTER_DEG - rotation);
+      return Math.floor(mod360(a - POINTER_DEG + s / 2) / s) % n;
+    }
+
+    // Spin phases (functional-spec 5.1): idle -> spinning -> settling or
+    // stopped; settling -> stopped; stopped -> spinning. The rotation is kept
+    // between spins. Randomness is injected so tests can fix it.
+    function createSpinEngine(randomFn) {
+      if (typeof randomFn !== 'function') {
+        throw new TypeError('createSpinEngine: randomFn must be a function');
+      }
+      let phase = 'idle';
+      let rotation = 0;
+      let result = null;
+      return {
+        getPhase: () => phase,
+        getRotation: () => rotation,
+        getResult: () => result,
+        // BR3.1: a spin starts only from idle or stopped; otherwise null.
+        start: (n) => {
+          if (phase !== 'idle' && phase !== 'stopped') return null;
+          requireSliceCount(n, 'start');
+          const index = pickIndex(randomFn(), n);
+          result = { index: index, rotation: targetRotation(index, n, rotation, randomFn()) };
+          phase = 'spinning';
           return result;
         },
-        finish: function () {
-          if (state !== 'spinning') return null;
-          state = 'stopped';
+        // The wheel has stopped: settle when a removal or return is due.
+        stop: (settle) => {
+          if (phase !== 'spinning') return null;
+          rotation = result.rotation;
+          phase = settle ? 'settling' : 'stopped';
           return result;
+        },
+        finishSettling: () => {
+          if (phase !== 'settling') return false;
+          phase = 'stopped';
+          return true;
         }
       };
     }
 
-    // ---- Page: drawing and click handling (DOM) -----------------------------
-    var SVG_NS = 'http://www.w3.org/2000/svg';
-    var CENTER = 200;
-    var RADIUS = 180;
-    var LABEL_RADIUS = 118;
-    // Neighbouring slices (Eric sits next to Adam) all differ (FR1.2).
-    var COLORS = ['#d62839', '#e9842b', '#2a9d8f', '#3a6ea5', '#8e44ad'];
-    var EASING = 'cubic-bezier(0.17, 0.67, 0.12, 0.99)'; // fast start, gradual slow-down
-    var FALLBACK_MS = SPIN_MS + 200;
+    // ---- SavedState: one snapshot in the browser's storage (storage edge) --
+    // Storage is reached through an injected getter, so tests pass a stub and
+    // never touch the real saved list. Every storage call sits in a try.
+    const STORAGE_KEY = 'nameWheel.v1';
+    const SNAPSHOT_VERSION = 1;
+    const MAX_SAVED_CHARS = 5000000; // NFR4.3: more than a page can store
+
+    // BR5.3, ADR-004: parse and check a saved string; returns null on any
+    // fault. The Roster is built from the checked copy only, never from the
+    // parsed object, and unknown extra keys are ignored.
+    function readSnapshot(raw) {
+      if (typeof raw !== 'string' || raw.length > MAX_SAVED_CHARS) return null;
+      let data;
+      try {
+        data = JSON.parse(raw);
+      } catch (err) {
+        return null;
+      }
+      if (data === null || typeof data !== 'object' || Array.isArray(data)) return null;
+      if (data.version !== SNAPSHOT_VERSION) return null;
+      let lastWinnerName = null;
+      if (data.lastWinnerName !== null) {
+        if (typeof data.lastWinnerName !== 'string') return null;
+        const checked = checkName(data.lastWinnerName);
+        if (!checked.ok) return null;
+        lastWinnerName = checked.name;
+      }
+      try {
+        const roster = createRoster({
+          entries: data.entries,
+          waiting: data.waiting,
+          removeWinner: data.removeWinner
+        });
+        return { roster: roster, lastWinnerName: lastWinnerName };
+      } catch (err) {
+        return null;
+      }
+    }
+
+    function createSavedState(storageGetter) {
+      if (typeof storageGetter !== 'function') {
+        throw new TypeError('createSavedState: storageGetter must be a function');
+      }
+      const openStorage = () => {
+        const storage = storageGetter();
+        if (!storage || typeof storage.getItem !== 'function' || typeof storage.setItem !== 'function') {
+          throw new Error('browser storage is not available');
+        }
+        return storage;
+      };
+      const startFresh = (code) => ({ roster: createRoster(), lastWinnerName: null, code: code });
+
+      // W1, BR5.2-BR5.4: returns { roster, lastWinnerName, code }, where code
+      // is null, LOAD_FAILED or SAVE_BLOCKED (which wins over LOAD_FAILED).
+      function load() {
+        let raw;
+        try {
+          raw = openStorage().getItem(STORAGE_KEY);
+        } catch (err) {
+          console.warn('Name Wheel: cannot read saved names:', err);
+          return startFresh('SAVE_BLOCKED');
+        }
+        if (raw === null || raw === undefined) return startFresh(null);
+        const loaded = readSnapshot(raw);
+        if (!loaded) {
+          console.warn('Name Wheel: the saved names are damaged; starting with the defaults');
+          return startFresh('LOAD_FAILED');
+        }
+        return { roster: loaded.roster, lastWinnerName: loaded.lastWinnerName, code: null };
+      }
+
+      // BR5.1, BR5.6, NFR4.4: one write of only the snapshot fields; entry ids
+      // are session-only and never saved.
+      function save(rosterState, lastWinnerName) {
+        const snapshot = {
+          version: SNAPSHOT_VERSION,
+          entries: rosterState.entries.map((e) => ({ name: e.name, order: e.order })),
+          waiting: rosterState.waiting.map((w) => ({ name: w.name, order: w.order, takenOffSeq: w.takenOffSeq })),
+          removeWinner: rosterState.removeWinner,
+          lastWinnerName: typeof lastWinnerName === 'string' ? lastWinnerName : null
+        };
+        try {
+          openStorage().setItem(STORAGE_KEY, JSON.stringify(snapshot));
+          return { ok: true };
+        } catch (err) {
+          console.warn('Name Wheel: cannot save the names:', err);
+          return refuse('SAVE_BLOCKED');
+        }
+      }
+
+      return { load: load, save: save };
+    }
+
+    // ---- WheelView: the SVG wheel (page block, holds no rules) ---------------
+    // ADR-002: render() rebuilds every slice from the state it is given.
+    // ADR-003, BR1.6: slices are found by position; a name is only ever set
+    // as a label's textContent, never in an attribute or a selector.
+    const SVG_NS = 'http://www.w3.org/2000/svg'; // the SVG namespace name; nothing is loaded from it
+    const CENTER = 200;
+    const RADIUS = 180;
+    const LABEL_OUTER_R = 170; // BR2.3: labels end here ...
+    const LABEL_SPACE = 140;   // ... and may reach in to r = 30
+    const LABEL_MAX_PX = 24;
+    const LABEL_MIN_PX = 12;
+    const ELLIPSIS = '…';
+    // BR2.2: 12 colours, one per position, so neighbours always differ,
+    // including the last slice next to the first (design-system-mapping.md).
+    const PALETTE = Object.freeze([
+      '#b03a2e', '#1a5276', '#a04000', '#5b2c6f', '#196f3d', '#943b6b',
+      '#0e6655', '#6e2c00', '#1b4f72', '#7d6608', '#4a235a', '#145a32'
+    ]);
+    const EASING = 'cubic-bezier(0.17, 0.67, 0.12, 0.99)'; // BR3.4: fast start, gradual slow-down
+    const FALLBACK_MS = SPIN_MS + 200; // BR3.4: 3200 ms if transitionend never comes
+
+    const browserTimers = {
+      setTimeout: (fn, ms) => window.setTimeout(fn, ms),
+      clearTimeout: (id) => window.clearTimeout(id)
+    };
 
     function svgEl(tag, attrs) {
-      var el = document.createElementNS(SVG_NS, tag);
-      Object.keys(attrs).forEach(function (key) { el.setAttribute(key, attrs[key]); });
+      const el = document.createElementNS(SVG_NS, tag);
+      Object.keys(attrs).forEach((key) => el.setAttribute(key, attrs[key]));
       return el;
     }
-    function pointOnRim(angleDeg, radius) {
-      var rad = angleDeg * Math.PI / 180;
+    // A point at `radius` from the centre, `angleDeg` clockwise from the top.
+    function pointAt(angleDeg, radius) {
+      const rad = angleDeg * Math.PI / 180;
       return (CENTER + radius * Math.sin(rad)).toFixed(3) + ',' + (CENTER - radius * Math.cos(rad)).toFixed(3);
     }
-    function buildSlice(name, index) {
-      var start = index * SLICE_DEG;
-      var slice = svgEl('g', { 'class': 'slice', 'data-testid': 'slice-' + name, 'data-name': name });
-      slice.appendChild(svgEl('path', {
-        d: 'M' + CENTER + ',' + CENTER + ' L' + pointOnRim(start, RADIUS) +
-          ' A' + RADIUS + ',' + RADIUS + ' 0 0 1 ' + pointOnRim(start + SLICE_DEG, RADIUS) + ' Z',
-        fill: COLORS[index]
-      }));
-      var labelAt = pointOnRim(start + SLICE_DEG / 2, LABEL_RADIUS).split(',');
-      var label = svgEl('text', { x: labelAt[0], y: labelAt[1], 'text-anchor': 'middle', 'dominant-baseline': 'central' });
-      label.textContent = name;
-      slice.appendChild(label);
-      return slice;
-    }
-    function buildWheelSvg() {
-      var svg = svgEl('svg', {
+
+    // options: { onSpin, timers: { setTimeout, clearTimeout } }.
+    function createWheelView(options) {
+      const opts = options || {};
+      const onSpin = typeof opts.onSpin === 'function' ? opts.onSpin : () => {};
+      const timers = opts.timers || browserTimers;
+
+      // US2.6: the wheel is a focusable button (Enter or Space spins).
+      const svg = svgEl('svg', {
         'class': 'wheel', 'data-testid': 'wheel', viewBox: '0 0 400 400',
-        role: 'img', 'aria-label': 'Name wheel: click to spin'
+        role: 'button', tabindex: '0', 'aria-label': 'Spin the wheel', 'aria-disabled': 'false'
       });
-      var rotor = svgEl('g', { 'class': 'wheel-rotor', 'data-testid': 'wheel-rotor' });
-      if (!document.getElementById('wheel-rotor')) rotor.id = 'wheel-rotor';
+      const rotor = svgEl('g', { 'class': 'wheel-rotor', 'data-testid': 'wheel-rotor' });
       rotor.style.transform = 'rotate(0deg)';
-      NAMES.forEach(function (name, index) { rotor.appendChild(buildSlice(name, index)); });
       svg.appendChild(rotor);
       svg.appendChild(svgEl('circle', { 'class': 'rim', cx: CENTER, cy: CENTER, r: RADIUS }));
       svg.appendChild(svgEl('circle', { 'class': 'hub', cx: CENTER, cy: CENTER, r: 16 }));
-      // The pointer sits outside the rotor, so it never moves (FR1.3).
-      svg.appendChild(svgEl('polygon', { 'class': 'pointer', 'data-testid': 'pointer', points: '184,4 216,4 200,42' }));
-      return { svg: svg, rotor: rotor };
+      // FR2.4: a fixed triangle at the left edge, outside the rotor, pointing right.
+      svg.appendChild(svgEl('polygon', { 'class': 'pointer', 'data-testid': 'pointer', points: '4,184 4,216 42,200' }));
+      // NFR3.2: one hidden, reused node measures labels. It stays in the live
+      // SVG with visibility hidden, because display:none measures 0.
+      const measureEl = svgEl('text', { 'class': 'slice-label label-measure', 'aria-hidden': 'true' });
+      measureEl.style.visibility = 'hidden';
+      svg.appendChild(measureEl);
+
+      let sliceEls = [];
+      let animation = null;
+      const labelCache = new Map(); // (slice count, name) -> { text, size }
+
+      function measure(text, size) {
+        measureEl.textContent = text;
+        measureEl.style.fontSize = size + 'px';
+        return measureEl.getComputedTextLength();
+      }
+
+      // BR2.3: the largest size from 24 down to 12 px at which the label fits
+      // in LABEL_SPACE and is no taller than 90% of the slice width at its
+      // inner end; otherwise cut with an ellipsis to fit at 12 px (FD-Q3).
+      // NFR3.3: at most 13 sizes plus one measure per character cut.
+      function fitLabel(name, n) {
+        const key = n + '\n' + name;
+        if (labelCache.has(key)) return labelCache.get(key);
+        const halfSliceRad = Math.PI / n;
+        const fits = (width, size) => width <= LABEL_SPACE &&
+          size <= 0.9 * 2 * (LABEL_OUTER_R - width) * Math.sin(halfSliceRad);
+        let result = null;
+        for (let size = LABEL_MAX_PX; size >= LABEL_MIN_PX && !result; size--) {
+          const width = measure(name, size);
+          if (width <= 0) return { text: name, size: LABEL_MIN_PX }; // not measured: not cached
+          if (fits(width, size)) result = { text: name, size: size };
+        }
+        const chars = Array.from(name);
+        for (let keep = chars.length - 1; keep >= 1 && !result; keep--) {
+          const text = chars.slice(0, keep).join('') + ELLIPSIS;
+          if (fits(measure(text, LABEL_MIN_PX), LABEL_MIN_PX)) result = { text: text, size: LABEL_MIN_PX };
+        }
+        result = result || { text: ELLIPSIS, size: LABEL_MIN_PX };
+        labelCache.set(key, result);
+        return result;
+      }
+
+      // BR2.1: slice i spans [270 - s/2 + i*s, 270 + s/2 + i*s) clockwise from
+      // the top, so slice 0 is centred under the pointer at rotation 0.
+      function buildSlice(name, index, n) {
+        const s = 360 / n;
+        const start = POINTER_DEG - s / 2 + index * s;
+        const slice = svgEl('g', { 'class': 'slice', 'data-index': String(index), 'data-testid': 'slice-' + index });
+        slice.appendChild(svgEl('path', {
+          d: 'M' + CENTER + ',' + CENTER + ' L' + pointAt(start, RADIUS) +
+            ' A' + RADIUS + ',' + RADIUS + ' 0 ' + (s > 180 ? 1 : 0) + ' 1 ' + pointAt(start + s, RADIUS) + ' Z',
+          fill: PALETTE[index]
+        }));
+        // The label runs along the slice's centre line, starting at
+        // LABEL_OUTER_R and reading in towards the hub. A slice stops at the
+        // left pointer (270 degrees), so the winner's name then reads left to
+        // right, upright (owner request 2026-12-14).
+        const fitted = fitLabel(name, n);
+        const label = svgEl('text', {
+          'class': 'slice-label', x: CENTER - LABEL_OUTER_R, y: CENTER,
+          'text-anchor': 'start', 'dominant-baseline': 'central',
+          transform: 'rotate(' + (start + s / 2 - POINTER_DEG).toFixed(3) + ' ' + CENTER + ' ' + CENTER + ')'
+        });
+        label.style.fontSize = fitted.size + 'px';
+        label.textContent = fitted.text;
+        slice.appendChild(label);
+        return slice;
+      }
+
+      function setLocked(locked) {
+        svg.setAttribute('aria-disabled', locked ? 'true' : 'false');
+      }
+
+      // FR5.2: highlight one slice by its index (null clears the highlight).
+      function highlight(index) {
+        sliceEls.forEach((el) => el.classList.remove('winner'));
+        if (index === null || index === undefined) {
+          rotor.classList.remove('has-winner');
+          return;
+        }
+        const el = sliceEls[index];
+        if (!el) throw new RangeError('highlight: no slice ' + String(index));
+        el.classList.add('winner');
+        rotor.appendChild(el); // draw the outline on top of its neighbours
+        rotor.classList.add('has-winner');
+      }
+
+      // view: { names, rotation, highlightIndex, locked }.
+      function render(view) {
+        const n = view.names.length;
+        requireSliceCount(n, 'render');
+        cancelAnimation();
+        while (rotor.firstChild) rotor.removeChild(rotor.firstChild);
+        sliceEls = view.names.map((name, index) => buildSlice(name, index, n));
+        sliceEls.forEach((el) => rotor.appendChild(el));
+        rotor.style.transition = 'none';
+        rotor.style.transform = 'rotate(' + view.rotation + 'deg)';
+        setLocked(view.locked === true);
+        highlight(view.highlightIndex);
+      }
+
+      function cancelAnimation() {
+        if (!animation) return;
+        timers.clearTimeout(animation.timerId);
+        animation = null;
+      }
+
+      // BR3.4: the stop comes once only, on transitionend or the fallback timer.
+      function finishNow() {
+        if (!animation) return false;
+        const onDone = animation.onDone;
+        cancelAnimation();
+        onDone();
+        return true;
+      }
+
+      // NFR3.4: only the rotor's transform is animated.
+      function animateTo(rotation, onDone) {
+        cancelAnimation();
+        rotor.getBoundingClientRect(); // make sure the start angle is drawn before animating
+        rotor.style.transition = 'transform ' + SPIN_MS + 'ms ' + EASING;
+        rotor.style.transform = 'rotate(' + rotation + 'deg)';
+        animation = { onDone: onDone, timerId: timers.setTimeout(finishNow, FALLBACK_MS) };
+      }
+
+      rotor.addEventListener('transitionend', (event) => {
+        if (event.target === rotor && event.propertyName === 'transform') finishNow();
+      });
+      svg.addEventListener('click', () => onSpin());
+      // US2.6: Enter or Space on the focused wheel spins; Space does not scroll.
+      svg.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
+          event.preventDefault();
+          onSpin();
+        }
+      });
+
+      return {
+        svg: svg,
+        rotor: rotor,
+        render: render,
+        animateTo: animateTo,
+        finishNow: finishNow,
+        highlight: highlight,
+        setLocked: setLocked
+      };
     }
 
-    // Draws a wheel into `container` and wires up its one spin.
-    // `randomFn` defaults to Math.random; tests pass fixed values.
-    function mount(container, randomFn) {
+    // ---- ListEditor: the list column (page block, holds no rules) ----------
+    // It rebuilds the rows from the view it is given and raises the user's
+    // intents through handlers; it never changes the list itself. Names are
+    // set with textContent or an input's value only (BR1.6, NFR4.1).
+
+    // Section 4 of functional-spec.md, worded exactly as mockups.md.
+    const MESSAGE_TEXT = Object.freeze({
+      TOO_MANY: 'The wheel holds at most 12 names',
+      TOO_FEW: 'The wheel needs at least 2 names',
+      EMPTY: 'Type a name first',
+      TOO_LONG: 'Names can be up to 20 characters',
+      ALL_BACK: 'All names are back on the wheel',
+      LOAD_FAILED: 'Your saved list could not be loaded, so the starting names are back',
+      SAVE_BLOCKED: 'This browser is not saving, so changes will not be remembered'
+    });
+
+    // A message is { code, count, left }; the text is built from numbers only.
+    function messageText(message) {
+      if (!message) return '';
+      if (message.code === 'SOME_BACK') {
+        const count = Number(message.count);
+        const left = Number(message.left);
+        return (count === 1 ? '1 name is' : count + ' names are') + ' back on the wheel; ' +
+          (left === 1 ? '1 is' : left + ' are') + ' still waiting';
+      }
+      return MESSAGE_TEXT[message.code] || ''; // LOCKED has no text
+    }
+
+    function htmlEl(tag, attrs, text) {
+      const el = document.createElement(tag);
+      Object.keys(attrs || {}).forEach((key) => el.setAttribute(key, attrs[key]));
+      if (text !== undefined) el.textContent = text;
+      return el;
+    }
+
+    // handlers: add(text), beginEdit(id), commitEdit(id, text, how),
+    // cancelEdit(id), remove(id), toggleRemoveWinner(checked).
+    function createListEditor(handlers) {
+      const section = htmlEl('section', { 'class': 'list-column', 'data-testid': 'list-column' });
+      const heading = htmlEl('h2', { 'class': 'list-heading', 'data-testid': 'list-heading' });
+      const list = htmlEl('ul', { 'class': 'name-list', 'aria-label': 'Names on the wheel', 'data-testid': 'name-list' });
+      const form = htmlEl('form', { 'class': 'add-form', 'data-testid': 'add-form' });
+      const addLabel = htmlEl('label', { 'class': 'add-label' });
+      // No maxlength, so an over-long name reaches the TOO_LONG message.
+      const addInput = htmlEl('input', {
+        type: 'text', 'class': 'add-input', 'data-testid': 'add-input',
+        placeholder: 'Type a name…', autocomplete: 'off', spellcheck: 'false'
+      });
+      addLabel.appendChild(htmlEl('span', { 'class': 'visually-hidden' }, 'New name'));
+      addLabel.appendChild(addInput);
+      const addButton = htmlEl('button', { type: 'submit', 'class': 'add-button', 'data-testid': 'add-button' }, 'Add');
+      form.appendChild(addLabel);
+      form.appendChild(addButton);
+      const toggleLabel = htmlEl('label', { 'class': 'toggle-label' });
+      const toggle = htmlEl('input', { type: 'checkbox', 'class': 'remove-winner-toggle', 'data-testid': 'remove-winner-toggle' });
+      toggleLabel.appendChild(toggle);
+      toggleLabel.appendChild(htmlEl('span', {}, 'Remove the winner after each spin'));
+      const messageEl = htmlEl('p', { 'class': 'message', role: 'status', 'aria-live': 'polite', 'data-testid': 'message' });
+      [heading, list, form, toggleLabel, messageEl].forEach((el) => section.appendChild(el));
+
+      let rows = []; // [{ id, li, nameButton, input, removeButton }] in list order
+      let editingId = null;
+      let depth = 0; // > 0 while a handler or a redraw runs: a blur then is not the user's
+
+      const run = (fn) => {
+        depth += 1;
+        try {
+          return fn();
+        } finally {
+          depth -= 1;
+        }
+      };
+      const rowFor = (id) => rows.filter((r) => r.id === id)[0] || null;
+
+      // Which row control an element is, by entry id and role (never by name).
+      function describe(el) {
+        if (!el || !list.contains(el)) return null;
+        const li = el.closest('li');
+        return li ? { id: Number(li.getAttribute('data-entry-id')), role: el.getAttribute('data-testid') } : null;
+      }
+      function focusControl(where) {
+        const row = where && rowFor(where.id);
+        if (!row) return;
+        const el = where.role === 'remove-button' ? row.removeButton : (row.input || row.nameButton);
+        if (el) el.focus();
+      }
+
+      function commitEdit(id, input, how) {
+        return run(() => handlers.commitEdit(id, input.value, how));
+      }
+
+      function buildRow(entry, draft) {
+        const li = htmlEl('li', { 'class': 'name-row', 'data-testid': 'name-row', 'data-entry-id': String(entry.id) });
+        const row = { id: entry.id, li: li, nameButton: null, input: null, removeButton: null };
+        if (entry.id === editingId) {
+          const input = htmlEl('input', {
+            type: 'text', 'class': 'name-input', 'data-testid': 'name-input',
+            'aria-label': 'Edit name', autocomplete: 'off', spellcheck: 'false'
+          });
+          input.value = draft;
+          // US1.2: Enter saves (a refusal keeps the field open), Escape cancels.
+          input.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              commitEdit(entry.id, input, 'enter');
+            } else if (event.key === 'Escape') {
+              event.preventDefault();
+              run(() => handlers.cancelEdit(entry.id));
+            }
+          });
+          // AC1.2.2: leaving the field saves (a refusal cancels). If focus went
+          // to another row control, that control is rebuilt, so focus its twin.
+          input.addEventListener('blur', (event) => {
+            if (depth > 0 || !input.isConnected) return;
+            const next = describe(event.relatedTarget);
+            commitEdit(entry.id, input, 'blur');
+            if (next) focusControl(next);
+          });
+          row.input = input;
+          li.appendChild(input);
+        } else {
+          const nameButton = htmlEl('button', { type: 'button', 'class': 'name-button', 'data-testid': 'name-button' });
+          nameButton.appendChild(htmlEl('span', { 'class': 'visually-hidden' }, 'Edit '));
+          nameButton.appendChild(htmlEl('span', { 'class': 'name-text' }, entry.name));
+          nameButton.addEventListener('click', () => run(() => handlers.beginEdit(entry.id)));
+          row.nameButton = nameButton;
+          li.appendChild(nameButton);
+        }
+        const removeButton = htmlEl('button', { type: 'button', 'class': 'remove-button', 'data-testid': 'remove-button' });
+        removeButton.appendChild(htmlEl('span', { 'aria-hidden': 'true' }, '×'));
+        removeButton.appendChild(htmlEl('span', { 'class': 'visually-hidden' }, 'Remove ' + entry.name));
+        // Focus goes to the x now at this place, or the previous row's x.
+        removeButton.addEventListener('click', () => {
+          const index = rows.indexOf(row);
+          const result = run(() => handlers.remove(entry.id));
+          if (result && result.ok && rows.length > 0) {
+            rows[Math.min(index, rows.length - 1)].removeButton.focus();
+          }
+        });
+        row.removeButton = removeButton;
+        li.appendChild(removeButton);
+        return row;
+      }
+
+      function setLocked(locked) {
+        Array.from(section.querySelectorAll('button, input')).forEach((el) => { el.disabled = locked; });
+      }
+
+      // view: { entries: [{ id, name }], removeWinner, locked, message, editingId, editDraft }.
+      function render(view) {
+        run(() => {
+          const restore = describe(document.activeElement);
+          const nextEditingId = view.editingId === undefined ? null : view.editingId;
+          const startsEditing = nextEditingId !== null && nextEditingId !== editingId;
+          editingId = nextEditingId;
+          heading.textContent = 'Names (' + view.entries.length + ' of 2-12)';
+          while (list.firstChild) list.removeChild(list.firstChild);
+          rows = view.entries.map((entry) => buildRow(entry, view.editDraft || ''));
+          rows.forEach((row) => list.appendChild(row.li));
+          toggle.checked = view.removeWinner === true;
+          messageEl.textContent = messageText(view.message);
+          setLocked(view.locked === true);
+          const editRow = startsEditing ? rowFor(editingId) : null;
+          if (editRow && editRow.input) {
+            editRow.input.focus();
+            editRow.input.select(); // US1.2: the whole name is selected
+          } else if (restore) {
+            focusControl(restore);
+          }
+        });
+      }
+
+      function submitAdd() {
+        const result = run(() => handlers.add(addInput.value));
+        if (result && result.ok) addInput.value = ''; // a refusal keeps the text
+      }
+      addInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          submitAdd();
+        }
+      });
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        submitAdd();
+      });
+      toggle.addEventListener('change', () => run(() => handlers.toggleRemoveWinner(toggle.checked)));
+
+      // Shows one message without rebuilding the rows (used at spin start).
+      function setMessage(message) {
+        messageEl.textContent = messageText(message);
+      }
+
+      return { el: section, render: render, setLocked: setLocked, setMessage: setMessage };
+    }
+
+    // ---- AppController: start-up and wiring --------------------------------
+    // The only block that changes state. It owns the winner, the message, the
+    // edit state, the settling timer and the locked flag (functional-spec
+    // section 7), and it alone knows the order of a spin.
+    const SETTLE_MS = 1500; // RM-Q3: the pause before a removal or return
+
+    // options: { random, storage, timers }. `storage` is a function returning
+    // the storage (or the storage itself); it defaults to this page's
+    // localStorage. Tests pass a stub, fixed random numbers and fake timers.
+    function mount(container, options) {
       if (!container || container.nodeType !== 1) {
         throw new TypeError('mount: container must be a DOM element');
       }
-      var spinner = createSpinner(randomFn || Math.random);
-      var parts = buildWheelSvg();
-      var resultEl = container.querySelector('[data-testid="result"]');
+      const opts = options || {};
+      const random = typeof opts.random === 'function' ? opts.random : Math.random;
+      const timers = opts.timers || browserTimers;
+      let storageGetter = () => window.localStorage;
+      if (typeof opts.storage === 'function') storageGetter = opts.storage;
+      else if (opts.storage) storageGetter = () => opts.storage;
+
+      const savedState = createSavedState(storageGetter);
+      const engine = createSpinEngine(random);
+      // W1: load (BR5.2-BR5.4); the Roster comes from checked data only.
+      const loaded = savedState.load();
+      const roster = loaded.roster;
+      let lastWinnerName = loaded.lastWinnerName;
+      let message = loaded.code ? { code: loaded.code } : null;
+      let highlightEntryId = null; // the winner's entry, found by id (ADR-003)
+      let pending = null;          // { entryId, name } while spinning or settling
+      let editingId = null;
+      let editDraft = '';
+
+      const wheelView = createWheelView({ onSpin: spin, timers: timers });
+      const listEditor = createListEditor({
+        add: add,
+        beginEdit: beginEdit,
+        commitEdit: commitEdit,
+        cancelEdit: cancelEdit,
+        remove: remove,
+        toggleRemoveWinner: toggleRemoveWinner
+      });
+      const wheelColumn = htmlEl('div', { 'class': 'wheel-column' });
+      wheelColumn.appendChild(wheelView.svg);
+      let resultEl = container.querySelector('[data-testid="result"]');
       if (!resultEl) {
-        resultEl = document.createElement('p');
-        resultEl.className = 'result';
-        resultEl.setAttribute('data-testid', 'result');
+        resultEl = htmlEl('p', { 'class': 'result', 'data-testid': 'result', 'aria-live': 'polite' });
         container.appendChild(resultEl);
       }
-      container.insertBefore(parts.svg, resultEl);
-      var fallbackTimer = null;
+      container.insertBefore(wheelColumn, resultEl);
+      container.insertBefore(listEditor.el, resultEl);
+      // BR5.5: the saved last winner as text only, with no highlight.
+      resultEl.textContent = lastWinnerName ? 'Winner: ' + lastWinnerName : '';
+      redraw();
 
-      function finish() {
-        var result = spinner.finish();
-        if (!result) return null;
-        clearTimeout(fallbackTimer);
-        var winner = parts.rotor.querySelector('[data-name="' + result.name + '"]');
-        winner.classList.add('winner');
-        parts.rotor.appendChild(winner); // draw the highlight outline on top
-        parts.rotor.classList.add('has-winner');
-        parts.svg.classList.remove('is-spinning');
-        parts.svg.classList.add('is-done');
-        resultEl.textContent = 'Winner: ' + result.name;
+      // ADR-002: both views are rebuilt from the current state.
+      function redraw() {
+        const entries = roster.getEntries();
+        const index = entries.findIndex((e) => e.id === highlightEntryId);
+        wheelView.render({
+          names: entries.map((e) => e.name),
+          rotation: engine.getRotation(),
+          highlightIndex: index < 0 ? null : index,
+          locked: roster.isLocked()
+        });
+        drawList(entries);
+      }
+      function drawList(entries) {
+        listEditor.render({
+          entries: (entries || roster.getEntries()).map((e) => ({ id: e.id, name: e.name })),
+          removeWinner: roster.getState().removeWinner,
+          locked: roster.isLocked(),
+          message: message,
+          editingId: editingId,
+          editDraft: editDraft
+        });
+      }
+
+      // BR5.1, BR5.4: a failed save shows SAVE_BLOCKED over any other message.
+      function save() {
+        const result = savedState.save(roster.getState(), lastWinnerName);
+        if (!result.ok) message = { code: 'SAVE_BLOCKED' };
+      }
+
+      // W2: a successful change clears the message and the highlight (the
+      // winner text stays), saves and redraws.
+      function afterListChange() {
+        message = null;
+        highlightEntryId = null;
+        save();
+        redraw();
+      }
+      function refused(result) {
+        message = { code: result.code };
+        drawList();
         return result;
       }
-      function onTransitionEnd(event) {
-        if (event.target === parts.rotor && event.propertyName === 'transform') finish();
+
+      // US1.1, BR1.1, BR1.2.
+      function add(text) {
+        const result = roster.add(text);
+        if (!result.ok) return refused(result);
+        afterListChange();
+        return result;
       }
-      function onClick() {
-        var result = spinner.start();
-        if (!result) return; // FR5.1, FR5.2: ignore clicks during and after the spin
-        parts.rotor.getBoundingClientRect(); // make sure the start angle is rendered before animating
-        parts.rotor.style.transition = 'transform ' + SPIN_MS + 'ms ' + EASING;
-        parts.rotor.style.transform = 'rotate(' + result.rotation + 'deg)';
-        parts.svg.classList.add('is-spinning');
-        fallbackTimer = setTimeout(finish, FALLBACK_MS);
+      // US1.2, BR1.3: a refused Enter keeps the field open with the text; a
+      // refused blur cancels the edit; the message shows either way.
+      function beginEdit(id) {
+        if (roster.isLocked()) return;
+        const entry = roster.getEntries().filter((e) => e.id === id)[0];
+        if (!entry) return;
+        editingId = id;
+        editDraft = entry.name;
+        drawList();
+      }
+      function commitEdit(id, text, how) {
+        const result = roster.edit(id, text);
+        if (!result.ok) {
+          if (how === 'enter') editDraft = text;
+          else editingId = null;
+          return refused(result);
+        }
+        editingId = null;
+        afterListChange();
+        return result;
+      }
+      function cancelEdit() {
+        editingId = null;
+        message = null;
+        drawList();
+      }
+      // US1.3, BR1.4, BR4.5: a user removal never touches the waiting entries.
+      function remove(id) {
+        const result = roster.remove(id);
+        if (!result.ok) return refused(result);
+        if (editingId === id) editingId = null;
+        afterListChange();
+        return result;
+      }
+      // W4, FR6.1, FR6.5: saved; waiting entries stay waiting.
+      function toggleRemoveWinner(on) {
+        const result = roster.setRemoveWinner(on);
+        if (result.ok) save();
+        drawList();
+        return result;
       }
 
-      parts.rotor.addEventListener('transitionend', onTransitionEnd);
-      parts.svg.addEventListener('click', onClick);
-      return { svg: parts.svg, rotor: parts.rotor, resultEl: resultEl, spinner: spinner, finish: finish };
+      // W3: click, Enter or Space. BR3.1: ignored unless idle or stopped.
+      // NFR3.1: no redraw or label measuring here, only the turn is set.
+      function spin() {
+        const entries = roster.getEntries();
+        const result = engine.start(entries.length);
+        if (!result) return false;
+        const winner = entries[result.index];
+        pending = { entryId: winner.id, name: winner.name };
+        // BR3.5: clear the winner text, the highlight and the message.
+        resultEl.textContent = '';
+        highlightEntryId = null;
+        message = null;
+        roster.setLocked(true); // FR1.9
+        wheelView.highlight(null);
+        wheelView.setLocked(true);
+        if (editingId !== null) {
+          editingId = null;
+          drawList();
+        } else {
+          listEditor.setMessage(null);
+          listEditor.setLocked(true);
+        }
+        wheelView.animateTo(result.rotation, onStop);
+        return true;
+      }
+
+      // W3 step 5: the wheel has stopped on pending.
+      function onStop() {
+        const outcome = roster.outcomeFor(pending.entryId);
+        const settle = outcome === 'remove' || outcome === 'return';
+        const result = engine.stop(settle);
+        lastWinnerName = pending.name;
+        resultEl.textContent = 'Winner: ' + pending.name; // FR5.1
+        highlightEntryId = pending.entryId;
+        wheelView.highlight(result.index); // FR5.2
+        if (outcome === 'too-few') message = { code: 'TOO_FEW' }; // BR4.4: at once, no pause
+        if (settle) timers.setTimeout(applySettled, SETTLE_MS); // BR4.2, BR4.3
+        else finishSpin();
+      }
+
+      // After 1.5 s: remove the winner, or bring the waiting names back.
+      function applySettled() {
+        const result = roster.applySpinResult(pending.entryId);
+        if (result.outcome === 'returned') {
+          // The winner stayed; it is re-highlighted by entry id (E4).
+          message = result.code === 'SOME_BACK'
+            ? { code: 'SOME_BACK', count: result.count, left: result.left }
+            : { code: 'ALL_BACK' };
+        } else {
+          highlightEntryId = null;
+        }
+        engine.finishSettling();
+        finishSpin();
+      }
+
+      // BR5.1: saved once after each finished spin, never before.
+      function finishSpin() {
+        pending = null;
+        roster.setLocked(false);
+        save();
+        redraw();
+      }
+
+      return {
+        container: container,
+        svg: wheelView.svg,
+        rotor: wheelView.rotor,
+        resultEl: resultEl,
+        engine: engine,
+        spin: spin,
+        finish: () => wheelView.finishNow() // ends the running spin now, as transitionend would
+      };
     }
 
     return {
-      NAMES: NAMES,
-      SLICE_DEG: SLICE_DEG,
+      MIN_NAMES: MIN_NAMES,
+      MAX_NAMES: MAX_NAMES,
+      MAX_NAME_CHARS: MAX_NAME_CHARS,
+      DEFAULT_NAMES: DEFAULT_NAMES,
+      createRoster: createRoster,
+      POINTER_DEG: POINTER_DEG,
       SPIN_MS: SPIN_MS,
       EXTRA_TURNS: EXTRA_TURNS,
       pickIndex: pickIndex,
       targetRotation: targetRotation,
       indexAtPointer: indexAtPointer,
-      createSpinner: createSpinner,
+      createSpinEngine: createSpinEngine,
+      STORAGE_KEY: STORAGE_KEY,
+      createSavedState: createSavedState,
+      PALETTE: PALETTE,
+      createWheelView: createWheelView,
+      messageText: messageText,
+      createListEditor: createListEditor,
       mount: mount
     };
   })();
@@ -280,9 +1218,10 @@
 
   // Draw the page's wheel. Any failure is shown on the page and logged.
   (function startPage() {
-    var app = document.getElementById('app');
+    'use strict';
+    const app = document.getElementById('app');
     try {
-      NameWheel.mount(app);
+      NameWheel.mount(app, { storage: () => window.localStorage });
     } catch (err) {
       console.error('Name Wheel could not start:', err);
       document.getElementById('result').textContent = 'The wheel could not be drawn: ' + err.message;

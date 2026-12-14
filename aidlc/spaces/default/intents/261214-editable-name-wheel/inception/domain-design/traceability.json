@@ -1,0 +1,23 @@
+{
+  "stage": "domain-design",
+  "upstream_ids": ["US1.1","US1.2","US1.3","US1.4","US1.5","US2.1","US2.2","US2.3","US2.4","US2.5","US2.6","US2.7","US3.1","US3.2","US4.1","US4.2","US4.3"],
+  "coverage": [
+    { "id": "US1.1", "status": "OK", "target": "Roster, ListEditor, Entry" },
+    { "id": "US1.2", "status": "OK", "target": "Roster, ListEditor, Entry" },
+    { "id": "US1.3", "status": "OK", "target": "Roster, ListEditor, Entry" },
+    { "id": "US1.4", "status": "OK", "target": "WheelView, ListEditor, Entry" },
+    { "id": "US1.5", "status": "OK", "target": "Roster, AppController" },
+    { "id": "US2.1", "status": "OK", "target": "WheelView" },
+    { "id": "US2.2", "status": "OK", "target": "WheelView, SpinEngine" },
+    { "id": "US2.3", "status": "OK", "target": "SpinEngine, AppController" },
+    { "id": "US2.4", "status": "OK", "target": "SpinEngine, SpinResult" },
+    { "id": "US2.5", "status": "OK", "target": "WheelView, AppController, SpinResult" },
+    { "id": "US2.6", "status": "OK", "target": "WheelView, AppController" },
+    { "id": "US2.7", "status": "OK", "target": "AppController" },
+    { "id": "US3.1", "status": "OK", "target": "Roster, RosterSettings, WaitingEntry" },
+    { "id": "US3.2", "status": "OK", "target": "Roster, WaitingEntry" },
+    { "id": "US4.1", "status": "OK", "target": "SavedState, SavedSnapshot" },
+    { "id": "US4.2", "status": "OK", "target": "SavedState" },
+    { "id": "US4.3", "status": "OK", "target": "SavedState, AppController" }
+  ]
+}

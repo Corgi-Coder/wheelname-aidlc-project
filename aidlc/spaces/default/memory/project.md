@@ -69,6 +69,7 @@
 - ALWAYS treat names typed by a user as plain text, never as HTML, code or part of a CSS selector (affirmed 2026-12-13)
 
 - ALWAYS run /done-check and get PASS (with any by-hand checks done by a person) before merging work into master (affirmed 2026-12-14)
+- ALWAYS ask the project owner a direct question, before the gate is approved, about anything visible that could look wrong or be hard to read (such as text direction, size, position or colour); noting it in a report is not enough, and this holds when Construction runs automatically (affirmed 2026-12-14)
 
 ## Corrections
 

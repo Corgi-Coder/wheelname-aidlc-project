@@ -55,6 +55,8 @@ The user wants to turn the one-shot, five-name wheel into a reusable picker: the
 
 - **FR5.1** When the wheel stops, the page shall show the winning name below the wheel ("Winner: Charlie"). No winner text is shown while the wheel is spinning.
 - **FR5.2** When the wheel stops, the winning slice shall be visibly highlighted so it stands out from the others. With repeated names, the highlighted slice is the one under the pointer, not another slice with the same name.
+- **FR5.3** When the wheel stops, the winning name on the wheel shall read left to right at the left pointer, starting at the rim and running towards the hub, and shall never be upside down. It is level when the pointer is at the middle of the slice and tilts when the wheel stops nearer an edge. [owner request, 2026-12-14, added after Build and Test]
+  - *Pass*: for every list size from 2 to 12 and every slice, the winning label is level when the wheel stops at the slice's centre, and is turned less than 90° from level wherever it stops (tests W8 and A9).
 
 ### FR6. Removing the winner
 

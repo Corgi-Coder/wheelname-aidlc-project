@@ -1096,8 +1096,8 @@
         assert(/…$/.test(text.textContent), 'slice ' + i + ' label "' + text.textContent + '" is not cut');
         assert(wide[i].indexOf(text.textContent.slice(0, -1)) === 0, 'slice ' + i + ' label is a prefix of the name');
         const width = text.getComputedTextLength();
-        assert(width > 0 && width <= 140.5, 'slice ' + i + ' label is ' + width.toFixed(1) + ' px wide');
-        assert(size <= 0.9 * chord(170 - width) + 0.01, 'slice ' + i + ' label is taller than its slice');
+        assert(width > 0 && width <= 120.5, 'slice ' + i + ' label is ' + width.toFixed(1) + ' px wide');
+        assert(size <= 0.9 * chord(150 - width) + 0.01, 'slice ' + i + ' label is taller than its slice');
       });
       return 'n=12 wide label: ' + sliceEls(view)[0].querySelector('text').textContent;
     });
@@ -1231,9 +1231,36 @@
           const centre = mod360(270 + i * (360 / n));
           assert(Math.abs(mod360(start.angle - centre + 180) - 180) < 0.5,
             'n=' + n + ' slice ' + i + ': label starts at ' + start.angle.toFixed(1) + ' degrees, not on the slice centre line ' + centre.toFixed(1));
-          assert(Math.abs(start.radius - 170) < 0.5, 'n=' + n + ' slice ' + i + ': label starts at radius ' + start.radius.toFixed(1) + ', not at the rim end (170)');
+          assert(Math.abs(start.radius - 150) < 0.5, 'n=' + n + ' slice ' + i + ': label starts at radius ' + start.radius.toFixed(1) + ', not at the rim end (150)');
         }
       }
+    });
+  });
+
+  test('W9 the pointer never covers a name: every label starts clear of the pointer tip, at any stop, for every n (FR2.5)', () => {
+    return withWheelView({}, (view) => {
+      const pointer = view.svg.querySelector('[data-testid="pointer"]');
+      const half = (el) => parseFloat(getComputedStyle(el).strokeWidth) / 2;
+      // The tip is the part of the pointer nearest the centre. The wheel turns
+      // about the centre, so a label that stays inside this radius can never
+      // touch the pointer, wherever the wheel stops.
+      const nearest = Math.min.apply(null, pointer.getAttribute('points').trim().split(/\s+/)
+        .map((p) => p.split(',').map(Number)).map((p) => Math.hypot(p[0] - 200, p[1] - 200))) - half(pointer);
+      let smallestGap = Infinity;
+      for (let n = 2; n <= 12; n++) {
+        [namesFor(n), namesFor(n).map((name) => 'W'.repeat(17) + name)].forEach((names) => {
+          view.render({ names: names, rotation: 0, highlightIndex: null, locked: false });
+          sliceEls(view).forEach((slice, i) => {
+            const text = slice.querySelector('text');
+            const furthest = Math.hypot(labelStart(text).radius, labelSize(text) / 2) + half(text);
+            const gap = nearest - furthest;
+            smallestGap = Math.min(smallestGap, gap);
+            assert(gap >= 2, 'n=' + n + ' slice ' + i + ' "' + text.textContent + '": ' +
+              (gap < 0 ? 'the pointer covers ' + (-gap).toFixed(1) + ' px of the name' : 'only ' + gap.toFixed(1) + ' px clear of the pointer'));
+          });
+        });
+      }
+      return 'smallest gap ' + smallestGap.toFixed(1) + ' px';
     });
   });
 

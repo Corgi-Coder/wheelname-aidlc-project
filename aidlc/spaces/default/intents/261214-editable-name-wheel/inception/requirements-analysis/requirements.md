@@ -35,6 +35,8 @@ The user wants to turn the one-shot, five-name wheel into a reusable picker: the
 - **FR2.2** Every slice shall have a fill colour different from both of its neighbours, including the last slice next to the first, for every list size from 2 to 12. Each name shall stay readable against its colour.
 - **FR2.3** A name of up to 20 characters shall fit within its slice without overlapping a neighbouring slice's name, for every list size from 2 to 12.
 - **FR2.4** A fixed pointer shall sit on the left side of the wheel, pointing right at the rim, and shall not move while the wheel spins. [desc]
+- **FR2.5** The pointer shall never cover any part of a name on the wheel, wherever the wheel stops. [owner request, 2026-12-14, added after Build and Test]
+  - *Pass*: for every list size from 2 to 12, with short and long names, every name starts at least 2 px clear of the pointer's tip, measured in the wheel's 400 × 400 drawing (test W9).
 
 ### FR3. Spinning
 

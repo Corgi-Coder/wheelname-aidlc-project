@@ -57,12 +57,16 @@
 <!-- Populated by practices-discovery affirmation gate. -->
 <!-- Format: - NEVER [behavior] (affirmed [date]) -->
 <!-- Example: - NEVER throw exceptions across service layer boundaries (affirmed 2026-05-17) -->
+- NEVER add a library or framework without asking the project owner first and getting a yes (affirmed 2026-12-13)
 
 ## Mandated
 
 <!-- Populated by practices-discovery affirmation gate. -->
 <!-- Format: - ALWAYS [behavior] (affirmed [date]) -->
 <!-- Example: - ALWAYS use Result<T,E> for fallible operations in service layer (affirmed 2026-05-17) -->
+- ALWAYS keep the app runnable by double-clicking `index.html`, with no network, server, build step or install (affirmed 2026-12-13)
+- ALWAYS add or update a test for each requirement that is added or changed, and keep the existing tests passing; change an existing test only when the requirement it covers has changed (affirmed 2026-12-13)
+- ALWAYS treat names typed by a user as plain text, never as HTML, code or part of a CSS selector (affirmed 2026-12-13)
 
 ## Corrections
 

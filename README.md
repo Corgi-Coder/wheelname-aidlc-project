@@ -1,5 +1,7 @@
 # Name Wheel
 
+**[Try it live](https://corgi-coder.github.io/wheelname-aidlc-project/)** (desktop Chrome or Edge)
+
 A spinning wheel that picks a name at random. It's a small app built to learn
 **AI-DLC** (the AI-Driven Development Life Cycle), with the full decision trail
 included.
@@ -7,9 +9,18 @@ included.
 The app is deliberately simple. The interesting part is how it was built: every
 requirement, design decision, review and approval is in this repository.
 
+All the tests passed, but the winning name landed upside down. The AI had noticed
+and buried it in a report instead of asking. That led to a
+[new policy](aidlc/spaces/default/memory/project.md) and
+[a check](.claude/skills/done-check/SKILL.md) that won't pass until a person has
+looked.
+
 ![The Name Wheel app, with five names on the wheel and an editable list beside it](docs/screenshot.png)
 
 ## Try it
+
+[Open the live version](https://corgi-coder.github.io/wheelname-aidlc-project/),
+or run your own copy:
 
 1. Download the project: **Code → Download ZIP**, then unzip it. Or clone it.
 2. Double-click `index.html`.
@@ -52,17 +63,6 @@ for approval. This project used
 | 2 | Policies and a custom skill | Standing rules, plus a "Definition of Done" check |
 | 3 | `classic`, a fuller process | Editable names, saving, repeat spins and winner removal |
 | 4 | Retrospective | A new policy and a stricter check |
-
-### What the retrospective found
-
-After step 3, the winning name stopped upside down. All the tests passed, because
-they checked the design and the design was wrong. The AI had noticed, but it
-wrote the problem in a report instead of asking.
-
-That led to a [policy](aidlc/spaces/default/memory/project.md) that the AI must
-ask about anything visible that could look wrong, and a
-[`/done-check`](.claude/skills/done-check/SKILL.md) that won't pass until a
-person has looked.
 
 ## Follow the decision trail
 

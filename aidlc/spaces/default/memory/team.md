@@ -62,14 +62,15 @@ record's `unit-test-instructions.md`.
 
 ## Deployment
 
-We do not deploy. The app is a single `index.html` opened from disk on the
-owner's own computer; there is no hosting, server, staging or production
-environment, and hosting is out of scope. GitHub holds a copy of the code; it
-does not run the app.
+The app is a single `index.html` that runs by double-clicking it. GitHub Pages
+also serves the same file from `master` as a public live version (owner request,
+2026-12-31), so pushing `master` updates the live version. There is no staging
+environment, server code or build step.
 
 - A change is released when, after `/done-check` reports PASS, it is merged into
   `master` and `master` is pushed to GitHub.
-- Rollback is reverting the merge commit on `master` and pushing again.
+- Rollback is reverting the merge commit on `master` and pushing again, which
+  also puts the live version back.
 - The framework's deploy-on-merge-to-staging default does not apply.
 
 ## Code Style

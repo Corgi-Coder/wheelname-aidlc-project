@@ -108,7 +108,7 @@ The user wants to turn the one-shot, five-name wheel into a reusable picker: the
 ## Out of Scope
 
 - Logins or user accounts [desc]
-- Hosting or deploying the app anywhere [desc]
+- Hosting or deploying the app anywhere [desc] (changed 2026-12-31 at the owner's request: GitHub Pages serves a live copy; the app must still run by double-clicking `index.html`)
 - More than one list [desc]
 - A mobile or touch layout [desc]
 - Firefox and other browsers [desc]
